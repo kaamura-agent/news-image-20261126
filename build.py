@@ -43,21 +43,7 @@ def font(name, size):
 
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
-    hero_path = os.path.join(here, "hero.png")
-    if os.path.exists(hero_path):
-        hero = Image.open(hero_path).convert("RGB")
-    else:
-        # Text-only mirror: hero.png travels as base64 in hero_data.py.
-        import base64
-        import io
-        try:
-            from hero_data import HERO_PNG_B64
-        except ImportError:
-            from hero_data_1 import HERO_PNG_B64_1
-            from hero_data_2 import HERO_PNG_B64_2
-            from hero_data_3 import HERO_PNG_B64_3
-            HERO_PNG_B64 = HERO_PNG_B64_1 + HERO_PNG_B64_2 + HERO_PNG_B64_3
-        hero = Image.open(io.BytesIO(base64.b64decode(HERO_PNG_B64))).convert("RGB")
+    hero = Image.open(os.path.join(here, "hero.png")).convert("RGB")
     hero = hero.resize((W, H), Image.LANCZOS)
     img = hero.copy()
     draw = ImageDraw.Draw(img, "RGBA")
