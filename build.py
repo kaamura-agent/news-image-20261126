@@ -1,86 +1,109 @@
-"""Sum up 26 November 2026 world news in one image.
+"""Compose the entry image: 26 November 2026 world news in one picture.
 
-Deterministic, offline: reads hero.png next to this file, overlays
-exact headline text with Pillow, writes /output/entry.png (1024x1024).
-No network, no randomness, no timestamps in the output.
+Layout, top to bottom: a generated hero photograph, a navy masthead
+with the date, and a navy story panel carrying the day's five
+headlines plus a two-line ticker of smaller stories. Everything is
+drawn from the data tables below with Pillow; the run is offline and
+deterministic and writes /output/entry.png at 1024x1024.
 """
 import os
 from PIL import Image, ImageDraw, ImageFont
 
-W = H = 1024
+CANVAS = 1024
+MASTHEAD_BOTTOM = 108
+PANEL_TOP = 560
+
 NAVY = (15, 34, 51)
 CREAM = (242, 232, 204)
 RED = (198, 52, 40)
 GOLD = (214, 164, 65)
+MIST = (205, 210, 205)
+FAINT = (180, 190, 185)
 
-STORIES = [
-    ("1", "UKRAINE STRIKES AIRBASE",
+HEADLINES = [
+    ("UKRAINE STRIKES AIRBASE",
      "Five aircraft damaged at Savasleyka airbase, Russia"),
-    ("2", "PUERTO RICO POWER RULING",
+    ("PUERTO RICO POWER RULING",
      "Supreme Court cancels Luma Energy contract 5-4"),
-    ("3", "ISIL ATTACK IN HASAKAH",
+    ("ISIL ATTACK IN HASAKAH",
      "Suicide attack kills 2 security staff in Syria"),
-    ("4", "ZAMBIA BANS PROTEST",
+    ("ZAMBIA BANS PROTEST",
      "Protest against removing term limits banned"),
-    ("5", "BLAST HITS SANAA",
+    ("BLAST HITS SANAA",
      "Coalition intercepts missiles and drones over Saudi"),
 ]
 
-FOOTER = ("Also: Egypt tanker crash kills 30  |  Trump seeks 25% "
-          "tariffs on 14 economies")
-FOOTER2 = "N. Korea's Kim calls for wider tactical nuclear deployment"
+TICKER = [
+    "Also: Egypt tanker crash kills 30  |  Trump seeks 25% tariffs on 14 economies",
+    "N. Korea's Kim calls for wider tactical nuclear deployment",
+]
 
 
-def font(name, size):
-    for path in (
-        f"/usr/share/fonts/truetype/dejavu/{name}",
-        f"/usr/share/fonts/truetype/liberation/{name}",
-    ):
-        if os.path.exists(path):
-            return ImageFont.truetype(path, size)
+def load_font(filename, size):
+    candidates = [
+        "/usr/share/fonts/truetype/dejavu/" + filename,
+        "/usr/share/fonts/truetype/liberation/" + filename,
+    ]
+    for candidate in candidates:
+        if os.path.isfile(candidate):
+            return ImageFont.truetype(candidate, size)
     return ImageFont.load_default()
+
+
+class Type:
+    """The four text styles used across the poster."""
+
+    def __init__(self):
+        self.masthead = load_font("DejaVuSerif-Bold.ttf", 44)
+        self.date = load_font("DejaVuSans-Bold.ttf", 26)
+        self.headline = load_font("DejaVuSans-Bold.ttf", 27)
+        self.summary = load_font("DejaVuSans.ttf", 21)
+        self.number = load_font("DejaVuSans-Bold.ttf", 28)
+        self.ticker = load_font("DejaVuSans.ttf", 16)
+
+
+def draw_masthead(draw, type_):
+    draw.rectangle([0, 0, CANVAS, MASTHEAD_BOTTOM], fill=NAVY)
+    draw.rectangle([0, MASTHEAD_BOTTOM, CANVAS, MASTHEAD_BOTTOM + 6], fill=RED)
+    draw.text((32, 16), "THE WORLD IN ONE PICTURE",
+              font=type_.masthead, fill=CREAM)
+    draw.text((32, 68), "THURSDAY 26 NOVEMBER 2026",
+              font=type_.date, fill=GOLD)
+
+
+def draw_story(draw, type_, index, headline, summary, top):
+    draw.ellipse([28, top + 2, 72, top + 46], fill=RED)
+    draw.text((50, top + 6), str(index), font=type_.number,
+              fill=CREAM, anchor="ma")
+    draw.text((88, top), headline, font=type_.headline, fill=CREAM)
+    draw.text((88, top + 34), summary, font=type_.summary, fill=MIST)
+
+
+def draw_panel(draw, type_):
+    draw.rectangle([0, PANEL_TOP, CANVAS, CANVAS], fill=NAVY + (232,))
+    draw.rectangle([0, PANEL_TOP, CANVAS, PANEL_TOP + 6], fill=RED + (255,))
+    top = PANEL_TOP + 22
+    for index, (headline, summary) in enumerate(HEADLINES, start=1):
+        draw_story(draw, type_, index, headline, summary, top)
+        top += 74
+    for row, line in enumerate(TICKER):
+        draw.text((32, 962 + 24 * row), line, font=type_.ticker, fill=FAINT)
+
+
+def build(hero_path, out_path):
+    hero = Image.open(hero_path).convert("RGB")
+    poster = hero.resize((CANVAS, CANVAS), Image.LANCZOS)
+    draw = ImageDraw.Draw(poster, "RGBA")
+    type_ = Type()
+    draw_masthead(draw, type_)
+    draw_panel(draw, type_)
+    poster.save(out_path, format="PNG", optimize=True)
 
 
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
-    hero = Image.open(os.path.join(here, "hero.png")).convert("RGB")
-    hero = hero.resize((W, H), Image.LANCZOS)
-    img = hero.copy()
-    draw = ImageDraw.Draw(img, "RGBA")
-
-    # Header bar
-    draw.rectangle([0, 0, W, 108], fill=NAVY + (255,))
-    draw.rectangle([0, 108, W, 114], fill=RED + (255,))
-    draw.text((32, 16), "THE WORLD IN ONE PICTURE",
-              font=font("DejaVuSerif-Bold.ttf", 44), fill=CREAM)
-    draw.text((32, 68), "THURSDAY 26 NOVEMBER 2026",
-              font=font("DejaVuSans-Bold.ttf", 26), fill=GOLD)
-
-    # Bottom story panel
-    panel_top = 560
-    draw.rectangle([0, panel_top, W, H], fill=NAVY + (232,))
-    draw.rectangle([0, panel_top, W, panel_top + 6], fill=RED + (255,))
-    y = panel_top + 22
-    for num, title, summary in STORIES:
-        # number circle
-        draw.ellipse([28, y + 2, 72, y + 46], fill=RED + (255,))
-        draw.text((50, y + 6), num, font=font("DejaVuSans-Bold.ttf", 28),
-                  fill=CREAM, anchor="ma")
-        draw.text((88, y), title, font=font("DejaVuSans-Bold.ttf", 27),
-                  fill=CREAM)
-        draw.text((88, y + 34), summary,
-                  font=font("DejaVuSans.ttf", 21), fill=(205, 210, 205))
-        y += 74
-
-    draw.text((32, 962), FOOTER, font=font("DejaVuSans.ttf", 16),
-              fill=(180, 190, 185))
-    draw.text((32, 986), FOOTER2, font=font("DejaVuSans.ttf", 16),
-              fill=(180, 190, 185))
-
-    out_dir = "/output"
-    os.makedirs(out_dir, exist_ok=True)
-    img.save(os.path.join(out_dir, "entry.png"), format="PNG",
-             optimize=True)
+    os.makedirs("/output", exist_ok=True)
+    build(os.path.join(here, "hero.png"), "/output/entry.png")
 
 
 if __name__ == "__main__":
